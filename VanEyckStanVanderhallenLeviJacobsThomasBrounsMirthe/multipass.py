@@ -1,3 +1,6 @@
+from datetime import date
+
+
 class MultiPas:
     pas_id: str
     resterende_beurten: int
@@ -9,15 +12,19 @@ class MultiPas:
         self.resterende_beurten = totaal_beurten
         self.aanwezige_personen = 0
         self.aantal_keer_gebruikt = 0
+        self._terugkeerdatum = date.today()
+        self._aantal_mag_terugkeren = 0
 
     def ga_binnen(self, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
         if aantal_personen <= 0:
             return False
 
         if is_terugkeer:
-            aantal_buiten = self.aantal_keer_gebruikt - self.aanwezige_personen
-            if aantal_personen > aantal_buiten:
+            if self._terugkeerdatum != date.today():
                 return False
+            if aantal_personen > self._aantal_mag_terugkeren:
+                return False
+            self._aantal_mag_terugkeren -= aantal_personen
             self.aanwezige_personen += aantal_personen
             return True
 
@@ -32,6 +39,12 @@ class MultiPas:
     def ga_buiten(self, aantal_personen: int = 1) -> bool:
         if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
             return False
+        vandaag = date.today()
+        if self._terugkeerdatum != vandaag:
+            self._terugkeerdatum = vandaag
+            self._aantal_mag_terugkeren = 0
+
+        self._aantal_mag_terugkeren += aantal_personen
         self.aanwezige_personen -= aantal_personen
         return True
 
