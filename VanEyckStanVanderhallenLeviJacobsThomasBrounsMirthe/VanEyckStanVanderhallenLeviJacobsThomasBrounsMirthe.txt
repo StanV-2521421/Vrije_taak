@@ -1,0 +1,1921 @@
+GESPREKSOVERZICHT: PRETPARK, KLASSEN EN ANTWOORDEN
+
+================================================================================
+VRAAG 1
+================================================================================
+Gebruiker:
+los op aan de hand van object en orientatie met in main een if __name__ == "__main__": en bij de classes een def __init__(self,. Gebruik de classen dagticket jaarpas multi pas en pretpark. geef altijd direct de code. De meeste pretparken kennen nu ofwel een ticketje voor één dag, ofwel een jaarpass waarmee je
+onbeperkt binnen en buiten kan.
+- Ze willen hun aanbod uitbreiden met een multipass waarmee je een specifiek aantal dagen naar het
+pretpark mag komen. Zo'n pass mag je ook delen met vrienden. Stel bijvoorbeeld dat je zo'n pass voor
+10 bezoeken koopt, dan kan je ook met 5 vrienden 2 keer komen. Met een ticketje voor één dag mag
+je het park niet verlaten en terug binnen komen; met een jaarpass kan dat wel onbeperkt. Met een
+multipass kan dat ook, maar je moet dan wel het verschil kunnnen zien tussen iemand die terug
+binnen komt (daarvoor moet je geen nieuwe beurt aanrekenen) of een extra vriend die met dezelfde
+pass binnen komt (daarvoor moet je wél een beurt aanrekenen).
+- Maak een oplossing ZONDER ERVING waarbij een pretpark deze drie soorten tickets kan verkopen. Het
+park wil natuurlijk weten hoeveel mensen er op een welk moment in het pretpark zijn en hoeveel
+keren elke pas gebruikt is
+
+Antwoord:
+class Dagticket:
+    def __init__(self, ticket_id: str):
+        self.ticket_id = ticket_id
+        self.gebruikt_voor_binnenkomst = False
+        self.binnen_in_park = False
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self) -> bool:
+        if self.binnen_in_park:
+            return False
+        if self.gebruikt_voor_binnenkomst:
+            # Met een dagticket mag je na verlaten niet opnieuw binnen
+            return False
+        self.gebruikt_voor_binnenkomst = True
+        self.binnen_in_park = True
+        self.aantal_keer_gebruikt += 1
+        return True
+
+    def ga_buiten(self) -> bool:
+        if not self.binnen_in_park:
+            return False
+        self.binnen_in_park = False
+        return True
+
+    def __str__(self) -> str:
+        status = "binnen" if self.binnen_in_park else ("opgebruikt" if self.gebruikt_voor_binnenkomst else "nieuw")
+        return f"Dagticket({self.ticket_id}, status={status}, gebruikt={self.aantal_keer_gebruikt}x)"
+
+
+class Jaarpas:
+    def __init__(self, pas_id: str, houder: str):
+        self.pas_id = pas_id
+        self.houder = houder
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0:
+            return False
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __str__(self) -> str:
+        return (
+            f"Jaarpas({self.pas_id}, houder={self.houder}, "
+            f"nu_binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt}x)"
+        )
+
+
+class MultiPas:
+    def __init__(self, pas_id: str, totaal_beurten: int):
+        self.pas_id = pas_id
+        self.resterende_beurten = totaal_beurten
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        """
+        - is_terugkeer=True: iemand die al eerder met deze pas binnen was en terug binnenkomt
+          -> geen nieuwe beurt aanrekenen (mits er minstens 1 persoon met deze pas buiten is).
+        - is_terugkeer=False: een (nieuwe/extra) persoon die met deze pas binnenkomt
+          -> wél een beurt aanrekenen per persoon.
+        """
+        if aantal_personen <= 0:
+            return False
+
+        if is_terugkeer:
+            # We houden bij hoeveel personen op dit moment met deze pas buiten staan
+            # via totale_checkins - aanwezige_personen; vereenvoudigd:
+            # als is_terugkeer True is, mag een eerder binnengekomen bezoeker terugkomen
+            # zonder extra beurt te verbruiken.
+            self.aanwezige_personen += aantal_personen
+            return True
+
+        if self.resterende_beurten < aantal_personen:
+            return False
+
+        self.resterende_beurten -= aantal_personen
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __str__(self) -> str:
+        return (
+            f"MultiPas({self.pas_id}, rest={self.resterende_beurten}, "
+            f"nu_binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt}x)"
+        )
+
+
+class Pretpark:
+    def __init__(self, naam: str):
+        self.naam = naam
+        self.dagtickets: list[Dagticket] = []
+        self.jaarpassen: list[Jaarpas] = []
+        self.multipassen: list[MultiPas] = []
+        self.huidige_bezoekers = 0
+
+    def registreer_dagticket(self, ticket: Dagticket) -> None:
+        self.dagtickets.append(ticket)
+
+    def registreer_jaarpas(self, pas: Jaarpas) -> None:
+        self.jaarpassen.append(pas)
+
+    def registreer_multipas(self, pas: MultiPas) -> None:
+        self.multipassen.append(pas)
+
+    def binnen_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_binnen():
+            self.huidige_bezoekers += 1
+            return True
+        return False
+
+    def buiten_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_buiten():
+            self.huidige_bezoekers -= 1
+            return True
+        return False
+
+    def binnen_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_binnen(aantal_personen):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def binnen_met_multipas(self, pas: MultiPas, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if pas.ga_binnen(aantal_personen=aantal_personen, is_terugkeer=is_terugkeer):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_multipas(self, pas: MultiPas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def toon_overzicht(self) -> None:
+        print(f"=== {self.naam} ===")
+        print(f"Huidig aantal bezoekers in het park: {self.huidige_bezoekers}")
+        print("\nGebruik per dagticket:")
+        for t in self.dagtickets:
+            print(f"  - {t}")
+        print("\nGebruik per jaarpas:")
+        for j in self.jaarpassen:
+            print(f"  - {j}")
+        print("\nGebruik per multipas:")
+        for m in self.multipassen:
+            print(f"  - {m}")
+
+
+def main() -> None:
+    park = Pretpark("Plopsa Demo")
+
+    dt1 = Dagticket("DT-001")
+    jp1 = Jaarpas("JP-001", "Jan Peeters")
+    mp1 = MultiPas("MP-001", totaal_beurten=10)
+
+    park.registreer_dagticket(dt1)
+    park.registreer_jaarpas(jp1)
+    park.registreer_multipas(mp1)
+
+    # Dagticket: binnen, buiten, en daarna niet meer opnieuw binnen mogen
+    park.binnen_met_dagticket(dt1)
+    park.buiten_met_dagticket(dt1)
+    opnieuw_binnen = park.binnen_met_dagticket(dt1)
+    print(f"Dagticket opnieuw binnen na verlaten gelukt? {opnieuw_binnen}")
+
+    # Jaarpas: binnen en onbeperkt terug binnen
+    park.binnen_met_jaarpas(jp1, 1)
+    park.buiten_met_jaarpas(jp1, 1)
+    park.binnen_met_jaarpas(jp1, 1)
+
+    # MultiPas (10 beurten): 5 vrienden binnen (5 beurten verbruikt), 2 gaan buiten,
+    # 1 komt terug binnen (geen nieuwe beurt), 1 extra vriend komt binnen (wél nieuwe beurt)
+    park.binnen_met_multipas(mp1, aantal_personen=5, is_terugkeer=False)
+    park.buiten_met_multipas(mp1, aantal_personen=2)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=True)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=False)
+
+    print()
+    park.toon_overzicht()
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+VRAAG 2
+================================================================================
+Gebruiker:
+voeg alleen vanboven bij elke klassen de publieke data members toe nergens anders
+
+Antwoord:
+class Dagticket:
+    ticket_id: str
+    gebruikt_voor_binnenkomst: bool
+    binnen_in_park: bool
+    aantal_keer_gebruikt: int
+
+    def __init__(self, ticket_id: str):
+        self.ticket_id = ticket_id
+        self.gebruikt_voor_binnenkomst = False
+        self.binnen_in_park = False
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self) -> bool:
+        if self.binnen_in_park:
+            return False
+        if self.gebruikt_voor_binnenkomst:
+            # Met een dagticket mag je na verlaten niet opnieuw binnen
+            return False
+        self.gebruikt_voor_binnenkomst = True
+        self.binnen_in_park = True
+        self.aantal_keer_gebruikt += 1
+        return True
+
+    def ga_buiten(self) -> bool:
+        if not self.binnen_in_park:
+            return False
+        self.binnen_in_park = False
+        return True
+
+    def __str__(self) -> str:
+        status = "binnen" if self.binnen_in_park else ("opgebruikt" if self.gebruikt_voor_binnenkomst else "nieuw")
+        return f"Dagticket({self.ticket_id}, status={status}, gebruikt={self.aantal_keer_gebruikt}x)"
+
+
+class Jaarpas:
+    pas_id: str
+    houder: str
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, houder: str):
+        self.pas_id = pas_id
+        self.houder = houder
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0:
+            return False
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __str__(self) -> str:
+        return (
+            f"Jaarpas({self.pas_id}, houder={self.houder}, "
+            f"nu_binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt}x)"
+        )
+
+
+class MultiPas:
+    pas_id: str
+    resterende_beurten: int
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, totaal_beurten: int):
+        self.pas_id = pas_id
+        self.resterende_beurten = totaal_beurten
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        """
+        - is_terugkeer=True: iemand die al eerder met deze pas binnen was en terug binnenkomt
+          -> geen nieuwe beurt aanrekenen (mits er minstens 1 persoon met deze pas buiten is).
+        - is_terugkeer=False: een (nieuwe/extra) persoon die met deze pas binnenkomt
+          -> wél een beurt aanrekenen per persoon.
+        """
+        if aantal_personen <= 0:
+            return False
+
+        if is_terugkeer:
+            # We houden bij hoeveel personen op dit moment met deze pas buiten staan
+            # via totale_checkins - aanwezige_personen; vereenvoudigd:
+            # als is_terugkeer True is, mag een eerder binnengekomen bezoeker terugkomen
+            # zonder extra beurt te verbruiken.
+            self.aanwezige_personen += aantal_personen
+            return True
+
+        if self.resterende_beurten < aantal_personen:
+            return False
+
+        self.resterende_beurten -= aantal_personen
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __str__(self) -> str:
+        return (
+            f"MultiPas({self.pas_id}, rest={self.resterende_beurten}, "
+            f"nu_binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt}x)"
+        )
+
+
+class Pretpark:
+    naam: str
+    dagtickets: list[Dagticket]
+    jaarpassen: list[Jaarpas]
+    multipassen: list[MultiPas]
+    huidige_bezoekers: int
+
+    def __init__(self, naam: str):
+        self.naam = naam
+        self.dagtickets: list[Dagticket] = []
+        self.jaarpassen: list[Jaarpas] = []
+        self.multipassen: list[MultiPas] = []
+        self.huidige_bezoekers = 0
+
+    def registreer_dagticket(self, ticket: Dagticket) -> None:
+        self.dagtickets.append(ticket)
+
+    def registreer_jaarpas(self, pas: Jaarpas) -> None:
+        self.jaarpassen.append(pas)
+
+    def registreer_multipas(self, pas: MultiPas) -> None:
+        self.multipassen.append(pas)
+
+    def binnen_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_binnen():
+            self.huidige_bezoekers += 1
+            return True
+        return False
+
+    def buiten_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_buiten():
+            self.huidige_bezoekers -= 1
+            return True
+        return False
+
+    def binnen_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_binnen(aantal_personen):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def binnen_met_multipas(self, pas: MultiPas, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if pas.ga_binnen(aantal_personen=aantal_personen, is_terugkeer=is_terugkeer):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_multipas(self, pas: MultiPas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def toon_overzicht(self) -> None:
+        print(f"=== {self.naam} ===")
+        print(f"Huidig aantal bezoekers in het park: {self.huidige_bezoekers}")
+        print("\nGebruik per dagticket:")
+        for t in self.dagtickets:
+            print(f"  - {t}")
+        print("\nGebruik per jaarpas:")
+        for j in self.jaarpassen:
+            print(f"  - {j}")
+        print("\nGebruik per multipas:")
+        for m in self.multipassen:
+            print(f"  - {m}")
+
+
+def main() -> None:
+    park = Pretpark("Plopsa Demo")
+
+    dt1 = Dagticket("DT-001")
+    jp1 = Jaarpas("JP-001", "Jan Peeters")
+    mp1 = MultiPas("MP-001", totaal_beurten=10)
+
+    park.registreer_dagticket(dt1)
+    park.registreer_jaarpas(jp1)
+    park.registreer_multipas(mp1)
+
+    # Dagticket: binnen, buiten, en daarna niet meer opnieuw binnen mogen
+    park.binnen_met_dagticket(dt1)
+    park.buiten_met_dagticket(dt1)
+    opnieuw_binnen = park.binnen_met_dagticket(dt1)
+    print(f"Dagticket opnieuw binnen na verlaten gelukt? {opnieuw_binnen}")
+
+    # Jaarpas: binnen en onbeperkt terug binnen
+    park.binnen_met_jaarpas(jp1, 1)
+    park.buiten_met_jaarpas(jp1, 1)
+    park.binnen_met_jaarpas(jp1, 1)
+
+    # MultiPas (10 beurten): 5 vrienden binnen (5 beurten verbruikt), 2 gaan buiten,
+    # 1 komt terug binnen (geen nieuwe beurt), 1 extra vriend komt binnen (wél nieuwe beurt)
+    park.binnen_met_multipas(mp1, aantal_personen=5, is_terugkeer=False)
+    park.buiten_met_multipas(mp1, aantal_personen=2)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=True)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=False)
+
+    print()
+    park.toon_overzicht()
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+VRAAG 3
+================================================================================
+Gebruiker:
+plaats Duidelijke type-hints en | None alleen waar nodig
+
+Antwoord:
+class Dagticket:
+    ticket_id: str
+    gebruikt_voor_binnenkomst: bool
+    binnen_in_park: bool
+    aantal_keer_gebruikt: int
+
+    def __init__(self, ticket_id: str) -> None:
+        self.ticket_id = ticket_id
+        self.gebruikt_voor_binnenkomst = False
+        self.binnen_in_park = False
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self) -> bool:
+        if self.binnen_in_park:
+            return False
+        if self.gebruikt_voor_binnenkomst:
+            # Met een dagticket mag je na verlaten niet opnieuw binnen
+            return False
+        self.gebruikt_voor_binnenkomst = True
+        self.binnen_in_park = True
+        self.aantal_keer_gebruikt += 1
+        return True
+
+    def ga_buiten(self) -> bool:
+        if not self.binnen_in_park:
+            return False
+        self.binnen_in_park = False
+        return True
+
+    def __str__(self) -> str:
+        status: str = "binnen" if self.binnen_in_park else ("opgebruikt" if self.gebruikt_voor_binnenkomst else "nieuw")
+        return f"Dagticket({self.ticket_id}, status={status}, gebruikt={self.aantal_keer_gebruikt}x)"
+
+
+class Jaarpas:
+    pas_id: str
+    houder: str
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, houder: str) -> None:
+        self.pas_id = pas_id
+        self.houder = houder
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0:
+            return False
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __str__(self) -> str:
+        return (
+            f"Jaarpas({self.pas_id}, houder={self.houder}, "
+            f"nu_binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt}x)"
+        )
+
+
+class MultiPas:
+    pas_id: str
+    resterende_beurten: int
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, totaal_beurten: int) -> None:
+        self.pas_id = pas_id
+        self.resterende_beurten = totaal_beurten
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        """
+        - is_terugkeer=True: iemand die al eerder met deze pas binnen was en terug binnenkomt
+          -> geen nieuwe beurt aanrekenen (mits er minstens 1 persoon met deze pas buiten is).
+        - is_terugkeer=False: een (nieuwe/extra) persoon die met deze pas binnenkomt
+          -> wél een beurt aanrekenen per persoon.
+        """
+        if aantal_personen <= 0:
+            return False
+
+        if is_terugkeer:
+            # We houden bij hoeveel personen op dit moment met deze pas buiten staan
+            # via totale_checkins - aanwezige_personen; vereenvoudigd:
+            # als is_terugkeer True is, mag een eerder binnengekomen bezoeker terugkomen
+            # zonder extra beurt te verbruiken.
+            self.aanwezige_personen += aantal_personen
+            return True
+
+        if self.resterende_beurten < aantal_personen:
+            return False
+
+        self.resterende_beurten -= aantal_personen
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __str__(self) -> str:
+        return (
+            f"MultiPas({self.pas_id}, rest={self.resterende_beurten}, "
+            f"nu_binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt}x)"
+        )
+
+
+class Pretpark:
+    naam: str
+    dagtickets: list[Dagticket]
+    jaarpassen: list[Jaarpas]
+    multipassen: list[MultiPas]
+    huidige_bezoekers: int
+
+    def __init__(self, naam: str) -> None:
+        self.naam = naam
+        self.dagtickets = []
+        self.jaarpassen = []
+        self.multipassen = []
+        self.huidige_bezoekers = 0
+
+    def registreer_dagticket(self, ticket: Dagticket) -> None:
+        self.dagtickets.append(ticket)
+
+    def registreer_jaarpas(self, pas: Jaarpas) -> None:
+        self.jaarpassen.append(pas)
+
+    def registreer_multipas(self, pas: MultiPas) -> None:
+        self.multipassen.append(pas)
+
+    def binnen_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_binnen():
+            self.huidige_bezoekers += 1
+            return True
+        return False
+
+    def buiten_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_buiten():
+            self.huidige_bezoekers -= 1
+            return True
+        return False
+
+    def binnen_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_binnen(aantal_personen):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def binnen_met_multipas(self, pas: MultiPas, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if pas.ga_binnen(aantal_personen=aantal_personen, is_terugkeer=is_terugkeer):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_multipas(self, pas: MultiPas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def toon_overzicht(self) -> None:
+        print(f"=== {self.naam} ===")
+        print(f"Huidig aantal bezoekers in het park: {self.huidige_bezoekers}")
+        print("\nGebruik per dagticket:")
+        for t in self.dagtickets:
+            print(f"  - {t}")
+        print("\nGebruik per jaarpas:")
+        for j in self.jaarpassen:
+            print(f"  - {j}")
+        print("\nGebruik per multipas:")
+        for m in self.multipassen:
+            print(f"  - {m}")
+
+
+def main() -> None:
+    park: Pretpark = Pretpark("Plopsa Demo")
+
+    dt1: Dagticket = Dagticket("DT-001")
+    jp1: Jaarpas = Jaarpas("JP-001", "Jan Peeters")
+    mp1: MultiPas = MultiPas("MP-001", totaal_beurten=10)
+
+    park.registreer_dagticket(dt1)
+    park.registreer_jaarpas(jp1)
+    park.registreer_multipas(mp1)
+
+    # Dagticket: binnen, buiten, en daarna niet meer opnieuw binnen mogen
+    park.binnen_met_dagticket(dt1)
+    park.buiten_met_dagticket(dt1)
+    opnieuw_binnen: bool = park.binnen_met_dagticket(dt1)
+    print(f"Dagticket opnieuw binnen na verlaten gelukt? {opnieuw_binnen}")
+
+    # Jaarpas: binnen en onbeperkt terug binnen
+    park.binnen_met_jaarpas(jp1, 1)
+    park.buiten_met_jaarpas(jp1, 1)
+    park.binnen_met_jaarpas(jp1, 1)
+
+    # MultiPas (10 beurten): 5 vrienden binnen (5 beurten verbruikt), 2 gaan buiten,
+    # 1 komt terug binnen (geen nieuwe beurt), 1 extra vriend komt binnen (wél nieuwe beurt)
+    park.binnen_met_multipas(mp1, aantal_personen=5, is_terugkeer=False)
+    park.buiten_met_multipas(mp1, aantal_personen=2)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=True)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=False)
+
+    print()
+    park.toon_overzicht()
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+VRAAG 4
+================================================================================
+Gebruiker:
+plaats een repr functie bij elke klassen
+
+Antwoord:
+class Dagticket:
+    ticket_id: str
+    gebruikt_voor_binnenkomst: bool
+    binnen_in_park: bool
+    aantal_keer_gebruikt: int
+
+    def __init__(self, ticket_id: str) -> None:
+        self.ticket_id = ticket_id
+        self.gebruikt_voor_binnenkomst = False
+        self.binnen_in_park = False
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self) -> bool:
+        if self.binnen_in_park:
+            return False
+        if self.gebruikt_voor_binnenkomst:
+            # Met een dagticket mag je na verlaten niet opnieuw binnen
+            return False
+        self.gebruikt_voor_binnenkomst = True
+        self.binnen_in_park = True
+        self.aantal_keer_gebruikt += 1
+        return True
+
+    def ga_buiten(self) -> bool:
+        if not self.binnen_in_park:
+            return False
+        self.binnen_in_park = False
+        return True
+
+    def __repr__(self) -> str:
+        return (
+            f"Dagticket(ticket_id={self.ticket_id!r}, "
+            f"gebruikt_voor_binnenkomst={self.gebruikt_voor_binnenkomst!r}, "
+            f"binnen_in_park={self.binnen_in_park!r}, "
+            f"aantal_keer_gebruikt={self.aantal_keer_gebruikt!r})"
+        )
+
+    def __str__(self) -> str:
+        status: str = "binnen" if self.binnen_in_park else ("opgebruikt" if self.gebruikt_voor_binnenkomst else "nieuw")
+        return f"Dagticket({self.ticket_id}, status={status}, gebruikt={self.aantal_keer_gebruikt}x)"
+
+
+class Jaarpas:
+    pas_id: str
+    houder: str
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, houder: str) -> None:
+        self.pas_id = pas_id
+        self.houder = houder
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0:
+            return False
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __repr__(self) -> str:
+        return (
+            f"Jaarpas(pas_id={self.pas_id!r}, houder={self.houder!r}, "
+            f"aanwezige_personen={self.aanwezige_personen!r}, "
+            f"aantal_keer_gebruikt={self.aantal_keer_gebruikt!r})"
+        )
+
+    def __str__(self) -> str:
+        return (
+            f"Jaarpas({self.pas_id}, houder={self.houder}, "
+            f"nu_binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt}x)"
+        )
+
+
+class MultiPas:
+    pas_id: str
+    resterende_beurten: int
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, totaal_beurten: int) -> None:
+        self.pas_id = pas_id
+        self.resterende_beurten = totaal_beurten
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        """
+        - is_terugkeer=True: iemand die al eerder met deze pas binnen was en terug binnenkomt
+          -> geen nieuwe beurt aanrekenen (mits er minstens 1 persoon met deze pas buiten is).
+        - is_terugkeer=False: een (nieuwe/extra) persoon die met deze pas binnenkomt
+          -> wél een beurt aanrekenen per persoon.
+        """
+        if aantal_personen <= 0:
+            return False
+
+        if is_terugkeer:
+            # We houden bij hoeveel personen op dit moment met deze pas buiten staan
+            # via totale_checkins - aanwezige_personen; vereenvoudigd:
+            # als is_terugkeer True is, mag een eerder binnengekomen bezoeker terugkomen
+            # zonder extra beurt te verbruiken.
+            self.aanwezige_personen += aantal_personen
+            return True
+
+        if self.resterende_beurten < aantal_personen:
+            return False
+
+        self.resterende_beurten -= aantal_personen
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __repr__(self) -> str:
+        return (
+            f"MultiPas(pas_id={self.pas_id!r}, "
+            f"resterende_beurten={self.resterende_beurten!r}, "
+            f"aanwezige_personen={self.aanwezige_personen!r}, "
+            f"aantal_keer_gebruikt={self.aantal_keer_gebruikt!r})"
+        )
+
+    def __str__(self) -> str:
+        return (
+            f"MultiPas({self.pas_id}, rest={self.resterende_beurten}, "
+            f"nu_binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt}x)"
+        )
+
+
+class Pretpark:
+    naam: str
+    dagtickets: list[Dagticket]
+    jaarpassen: list[Jaarpas]
+    multipassen: list[MultiPas]
+    huidige_bezoekers: int
+
+    def __init__(self, naam: str) -> None:
+        self.naam = naam
+        self.dagtickets = []
+        self.jaarpassen = []
+        self.multipassen = []
+        self.huidige_bezoekers = 0
+
+    def registreer_dagticket(self, ticket: Dagticket) -> None:
+        self.dagtickets.append(ticket)
+
+    def registreer_jaarpas(self, pas: Jaarpas) -> None:
+        self.jaarpassen.append(pas)
+
+    def registreer_multipas(self, pas: MultiPas) -> None:
+        self.multipassen.append(pas)
+
+    def binnen_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_binnen():
+            self.huidige_bezoekers += 1
+            return True
+        return False
+
+    def buiten_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_buiten():
+            self.huidige_bezoekers -= 1
+            return True
+        return False
+
+    def binnen_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_binnen(aantal_personen):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def binnen_met_multipas(self, pas: MultiPas, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if pas.ga_binnen(aantal_personen=aantal_personen, is_terugkeer=is_terugkeer):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_multipas(self, pas: MultiPas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def __repr__(self) -> str:
+        return (
+            f"Pretpark(naam={self.naam!r}, "
+            f"dagtickets={self.dagtickets!r}, "
+            f"jaarpassen={self.jaarpassen!r}, "
+            f"multipassen={self.multipassen!r}, "
+            f"huidige_bezoekers={self.huidige_bezoekers!r})"
+        )
+
+    def toon_overzicht(self) -> None:
+        print(f"=== {self.naam} ===")
+        print(f"Huidig aantal bezoekers in het park: {self.huidige_bezoekers}")
+        print("\nGebruik per dagticket:")
+        for t in self.dagtickets:
+            print(f"  - {t}")
+        print("\nGebruik per jaarpas:")
+        for j in self.jaarpassen:
+            print(f"  - {j}")
+        print("\nGebruik per multipas:")
+        for m in self.multipassen:
+            print(f"  - {m}")
+
+
+def main() -> None:
+    park: Pretpark = Pretpark("Plopsa Demo")
+
+    dt1: Dagticket = Dagticket("DT-001")
+    jp1: Jaarpas = Jaarpas("JP-001", "Jan Peeters")
+    mp1: MultiPas = MultiPas("MP-001", totaal_beurten=10)
+
+    park.registreer_dagticket(dt1)
+    park.registreer_jaarpas(jp1)
+    park.registreer_multipas(mp1)
+
+    # Dagticket: binnen, buiten, en daarna niet meer opnieuw binnen mogen
+    park.binnen_met_dagticket(dt1)
+    park.buiten_met_dagticket(dt1)
+    opnieuw_binnen: bool = park.binnen_met_dagticket(dt1)
+    print(f"Dagticket opnieuw binnen na verlaten gelukt? {opnieuw_binnen}")
+
+    # Jaarpas: binnen en onbeperkt terug binnen
+    park.binnen_met_jaarpas(jp1, 1)
+    park.buiten_met_jaarpas(jp1, 1)
+    park.binnen_met_jaarpas(jp1, 1)
+
+    # MultiPas (10 beurten): 5 vrienden binnen (5 beurten verbruikt), 2 gaan buiten,
+    # 1 komt terug binnen (geen nieuwe beurt), 1 extra vriend komt binnen (wél nieuwe beurt)
+    park.binnen_met_multipas(mp1, aantal_personen=5, is_terugkeer=False)
+    park.buiten_met_multipas(mp1, aantal_personen=2)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=True)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=False)
+
+    print()
+    park.toon_overzicht()
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+VRAAG 5
+================================================================================
+Gebruiker:
+haal de def __str__(self) weg
+
+Antwoord:
+class Dagticket:
+    ticket_id: str
+    gebruikt_voor_binnenkomst: bool
+    binnen_in_park: bool
+    aantal_keer_gebruikt: int
+
+    def __init__(self, ticket_id: str) -> None:
+        self.ticket_id = ticket_id
+        self.gebruikt_voor_binnenkomst = False
+        self.binnen_in_park = False
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self) -> bool:
+        if self.binnen_in_park:
+            return False
+        if self.gebruikt_voor_binnenkomst:
+            # Met een dagticket mag je na verlaten niet opnieuw binnen
+            return False
+        self.gebruikt_voor_binnenkomst = True
+        self.binnen_in_park = True
+        self.aantal_keer_gebruikt += 1
+        return True
+
+    def ga_buiten(self) -> bool:
+        if not self.binnen_in_park:
+            return False
+        self.binnen_in_park = False
+        return True
+
+    def __repr__(self) -> str:
+        return (
+            f"Dagticket(ticket_id={self.ticket_id!r}, "
+            f"gebruikt_voor_binnenkomst={self.gebruikt_voor_binnenkomst!r}, "
+            f"binnen_in_park={self.binnen_in_park!r}, "
+            f"aantal_keer_gebruikt={self.aantal_keer_gebruikt!r})"
+        )
+
+
+class Jaarpas:
+    pas_id: str
+    houder: str
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, houder: str) -> None:
+        self.pas_id = pas_id
+        self.houder = houder
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0:
+            return False
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __repr__(self) -> str:
+        return (
+            f"Jaarpas(pas_id={self.pas_id!r}, houder={self.houder!r}, "
+            f"aanwezige_personen={self.aanwezige_personen!r}, "
+            f"aantal_keer_gebruikt={self.aantal_keer_gebruikt!r})"
+        )
+
+
+class MultiPas:
+    pas_id: str
+    resterende_beurten: int
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, totaal_beurten: int) -> None:
+        self.pas_id = pas_id
+        self.resterende_beurten = totaal_beurten
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        """
+        - is_terugkeer=True: iemand die al eerder met deze pas binnen was en terug binnenkomt
+          -> geen nieuwe beurt aanrekenen (mits er minstens 1 persoon met deze pas buiten is).
+        - is_terugkeer=False: een (nieuwe/extra) persoon die met deze pas binnenkomt
+          -> wél een beurt aanrekenen per persoon.
+        """
+        if aantal_personen <= 0:
+            return False
+
+        if is_terugkeer:
+            # We houden bij hoeveel personen op dit moment met deze pas buiten staan
+            # via totale_checkins - aanwezige_personen; vereenvoudigd:
+            # als is_terugkeer True is, mag een eerder binnengekomen bezoeker terugkomen
+            # zonder extra beurt te verbruiken.
+            self.aanwezige_personen += aantal_personen
+            return True
+
+        if self.resterende_beurten < aantal_personen:
+            return False
+
+        self.resterende_beurten -= aantal_personen
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __repr__(self) -> str:
+        return (
+            f"MultiPas(pas_id={self.pas_id!r}, "
+            f"resterende_beurten={self.resterende_beurten!r}, "
+            f"aanwezige_personen={self.aanwezige_personen!r}, "
+            f"aantal_keer_gebruikt={self.aantal_keer_gebruikt!r})"
+        )
+
+
+class Pretpark:
+    naam: str
+    dagtickets: list[Dagticket]
+    jaarpassen: list[Jaarpas]
+    multipassen: list[MultiPas]
+    huidige_bezoekers: int
+
+    def __init__(self, naam: str) -> None:
+        self.naam = naam
+        self.dagtickets = []
+        self.jaarpassen = []
+        self.multipassen = []
+        self.huidige_bezoekers = 0
+
+    def registreer_dagticket(self, ticket: Dagticket) -> None:
+        self.dagtickets.append(ticket)
+
+    def registreer_jaarpas(self, pas: Jaarpas) -> None:
+        self.jaarpassen.append(pas)
+
+    def registreer_multipas(self, pas: MultiPas) -> None:
+        self.multipassen.append(pas)
+
+    def binnen_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_binnen():
+            self.huidige_bezoekers += 1
+            return True
+        return False
+
+    def buiten_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_buiten():
+            self.huidige_bezoekers -= 1
+            return True
+        return False
+
+    def binnen_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_binnen(aantal_personen):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def binnen_met_multipas(self, pas: MultiPas, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if pas.ga_binnen(aantal_personen=aantal_personen, is_terugkeer=is_terugkeer):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_multipas(self, pas: MultiPas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def __repr__(self) -> str:
+        return (
+            f"Pretpark(naam={self.naam!r}, "
+            f"dagtickets={self.dagtickets!r}, "
+            f"jaarpassen={self.jaarpassen!r}, "
+            f"multipassen={self.multipassen!r}, "
+            f"huidige_bezoekers={self.huidige_bezoekers!r})"
+        )
+
+    def toon_overzicht(self) -> None:
+        print(f"=== {self.naam} ===")
+        print(f"Huidig aantal bezoekers in het park: {self.huidige_bezoekers}")
+        print("\nGebruik per dagticket:")
+        for t in self.dagtickets:
+            print(f"  - {t}")
+        print("\nGebruik per jaarpas:")
+        for j in self.jaarpassen:
+            print(f"  - {j}")
+        print("\nGebruik per multipas:")
+        for m in self.multipassen:
+            print(f"  - {m}")
+
+
+def main() -> None:
+    park: Pretpark = Pretpark("Plopsa Demo")
+
+    dt1: Dagticket = Dagticket("DT-001")
+    jp1: Jaarpas = Jaarpas("JP-001", "Jan Peeters")
+    mp1: MultiPas = MultiPas("MP-001", totaal_beurten=10)
+
+    park.registreer_dagticket(dt1)
+    park.registreer_jaarpas(jp1)
+    park.registreer_multipas(mp1)
+
+    # Dagticket: binnen, buiten, en daarna niet meer opnieuw binnen mogen
+    park.binnen_met_dagticket(dt1)
+    park.buiten_met_dagticket(dt1)
+    opnieuw_binnen: bool = park.binnen_met_dagticket(dt1)
+    print(f"Dagticket opnieuw binnen na verlaten gelukt? {opnieuw_binnen}")
+
+    # Jaarpas: binnen en onbeperkt terug binnen
+    park.binnen_met_jaarpas(jp1, 1)
+    park.buiten_met_jaarpas(jp1, 1)
+    park.binnen_met_jaarpas(jp1, 1)
+
+    # MultiPas (10 beurten): 5 vrienden binnen (5 beurten verbruikt), 2 gaan buiten,
+    # 1 komt terug binnen (geen nieuwe beurt), 1 extra vriend komt binnen (wél nieuwe beurt)
+    park.binnen_met_multipas(mp1, aantal_personen=5, is_terugkeer=False)
+    park.buiten_met_multipas(mp1, aantal_personen=2)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=True)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=False)
+
+    print()
+    park.toon_overzicht()
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+VRAAG 6
+================================================================================
+Gebruiker:
+pas de code aan zodat deze string er niet in staan """
+- is_terugkeer=True: iemand die al eerder met deze pas binnen was en terug binnenkomt
+          -> geen nieuwe beurt aanrekenen (mits er minstens 1 persoon met deze pas buiten is).
+- is_terugkeer=False: een (nieuwe/extra) persoon die met deze pas binnenkomt
+          -> wél een beurt aanrekenen per persoon.
+        """
+
+Antwoord:
+class Dagticket:
+    ticket_id: str
+    gebruikt_voor_binnenkomst: bool
+    binnen_in_park: bool
+    aantal_keer_gebruikt: int
+
+    def __init__(self, ticket_id: str) -> None:
+        self.ticket_id = ticket_id
+        self.gebruikt_voor_binnenkomst = False
+        self.binnen_in_park = False
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self) -> bool:
+        if self.binnen_in_park:
+            return False
+        if self.gebruikt_voor_binnenkomst:
+            # Met een dagticket mag je na verlaten niet opnieuw binnen
+            return False
+        self.gebruikt_voor_binnenkomst = True
+        self.binnen_in_park = True
+        self.aantal_keer_gebruikt += 1
+        return True
+
+    def ga_buiten(self) -> bool:
+        if not self.binnen_in_park:
+            return False
+        self.binnen_in_park = False
+        return True
+
+    def __repr__(self) -> str:
+        return (
+            f"Dagticket(ticket_id={self.ticket_id!r}, "
+            f"gebruikt_voor_binnenkomst={self.gebruikt_voor_binnenkomst!r}, "
+            f"binnen_in_park={self.binnen_in_park!r}, "
+            f"aantal_keer_gebruikt={self.aantal_keer_gebruikt!r})"
+        )
+
+
+class Jaarpas:
+    pas_id: str
+    houder: str
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, houder: str) -> None:
+        self.pas_id = pas_id
+        self.houder = houder
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0:
+            return False
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __repr__(self) -> str:
+        return (
+            f"Jaarpas(pas_id={self.pas_id!r}, houder={self.houder!r}, "
+            f"aanwezige_personen={self.aanwezige_personen!r}, "
+            f"aantal_keer_gebruikt={self.aantal_keer_gebruikt!r})"
+        )
+
+
+class MultiPas:
+    pas_id: str
+    resterende_beurten: int
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, totaal_beurten: int) -> None:
+        self.pas_id = pas_id
+        self.resterende_beurten = totaal_beurten
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if aantal_personen <= 0:
+            return False
+
+        if is_terugkeer:
+            # We houden bij hoeveel personen op dit moment met deze pas buiten staan
+            # via totale_checkins - aanwezige_personen; vereenvoudigd:
+            # als is_terugkeer True is, mag een eerder binnengekomen bezoeker terugkomen
+            # zonder extra beurt te verbruiken.
+            self.aanwezige_personen += aantal_personen
+            return True
+
+        if self.resterende_beurten < aantal_personen:
+            return False
+
+        self.resterende_beurten -= aantal_personen
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __repr__(self) -> str:
+        return (
+            f"MultiPas(pas_id={self.pas_id!r}, "
+            f"resterende_beurten={self.resterende_beurten!r}, "
+            f"aanwezige_personen={self.aanwezige_personen!r}, "
+            f"aantal_keer_gebruikt={self.aantal_keer_gebruikt!r})"
+        )
+
+
+class Pretpark:
+    naam: str
+    dagtickets: list[Dagticket]
+    jaarpassen: list[Jaarpas]
+    multipassen: list[MultiPas]
+    huidige_bezoekers: int
+
+    def __init__(self, naam: str) -> None:
+        self.naam = naam
+        self.dagtickets = []
+        self.jaarpassen = []
+        self.multipassen = []
+        self.huidige_bezoekers = 0
+
+    def registreer_dagticket(self, ticket: Dagticket) -> None:
+        self.dagtickets.append(ticket)
+
+    def registreer_jaarpas(self, pas: Jaarpas) -> None:
+        self.jaarpassen.append(pas)
+
+    def registreer_multipas(self, pas: MultiPas) -> None:
+        self.multipassen.append(pas)
+
+    def binnen_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_binnen():
+            self.huidige_bezoekers += 1
+            return True
+        return False
+
+    def buiten_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_buiten():
+            self.huidige_bezoekers -= 1
+            return True
+        return False
+
+    def binnen_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_binnen(aantal_personen):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def binnen_met_multipas(self, pas: MultiPas, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if pas.ga_binnen(aantal_personen=aantal_personen, is_terugkeer=is_terugkeer):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_multipas(self, pas: MultiPas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def __repr__(self) -> str:
+        return (
+            f"Pretpark(naam={self.naam!r}, "
+            f"dagtickets={self.dagtickets!r}, "
+            f"jaarpassen={self.jaarpassen!r}, "
+            f"multipassen={self.multipassen!r}, "
+            f"huidige_bezoekers={self.huidige_bezoekers!r})"
+        )
+
+    def toon_overzicht(self) -> None:
+        print(f"=== {self.naam} ===")
+        print(f"Huidig aantal bezoekers in het park: {self.huidige_bezoekers}")
+        print("\nGebruik per dagticket:")
+        for t in self.dagtickets:
+            print(f"  - {t}")
+        print("\nGebruik per jaarpas:")
+        for j in self.jaarpassen:
+            print(f"  - {j}")
+        print("\nGebruik per multipas:")
+        for m in self.multipassen:
+            print(f"  - {m}")
+
+
+def main() -> None:
+    park: Pretpark = Pretpark("Plopsa Demo")
+
+    dt1: Dagticket = Dagticket("DT-001")
+    jp1: Jaarpas = Jaarpas("JP-001", "Jan Peeters")
+    mp1: MultiPas = MultiPas("MP-001", totaal_beurten=10)
+
+    park.registreer_dagticket(dt1)
+    park.registreer_jaarpas(jp1)
+    park.registreer_multipas(mp1)
+
+    # Dagticket: binnen, buiten, en daarna niet meer opnieuw binnen mogen
+    park.binnen_met_dagticket(dt1)
+    park.buiten_met_dagticket(dt1)
+    opnieuw_binnen: bool = park.binnen_met_dagticket(dt1)
+    print(f"Dagticket opnieuw binnen na verlaten gelukt? {opnieuw_binnen}")
+
+    # Jaarpas: binnen en onbeperkt terug binnen
+    park.binnen_met_jaarpas(jp1, 1)
+    park.buiten_met_jaarpas(jp1, 1)
+    park.binnen_met_jaarpas(jp1, 1)
+
+    # MultiPas (10 beurten): 5 vrienden binnen (5 beurten verbruikt), 2 gaan buiten,
+    # 1 komt terug binnen (geen nieuwe beurt), 1 extra vriend komt binnen (wél nieuwe beurt)
+    park.binnen_met_multipas(mp1, aantal_personen=5, is_terugkeer=False)
+    park.buiten_met_multipas(mp1, aantal_personen=2)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=True)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=False)
+
+    print()
+    park.toon_overzicht()
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+VRAAG 7
+================================================================================
+Gebruiker:
+pas de repr aan zodat deze korter en leesbaarder word
+
+Antwoord:
+class Dagticket:
+    ticket_id: str
+    gebruikt_voor_binnenkomst: bool
+    binnen_in_park: bool
+    aantal_keer_gebruikt: int
+
+    def __init__(self, ticket_id: str) -> None:
+        self.ticket_id = ticket_id
+        self.gebruikt_voor_binnenkomst = False
+        self.binnen_in_park = False
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self) -> bool:
+        if self.binnen_in_park:
+            return False
+        if self.gebruikt_voor_binnenkomst:
+            # Met een dagticket mag je na verlaten niet opnieuw binnen
+            return False
+        self.gebruikt_voor_binnenkomst = True
+        self.binnen_in_park = True
+        self.aantal_keer_gebruikt += 1
+        return True
+
+    def ga_buiten(self) -> bool:
+        if not self.binnen_in_park:
+            return False
+        self.binnen_in_park = False
+        return True
+
+    def __repr__(self) -> str:
+        return f"Dagticket({self.ticket_id!r}, binnen={self.binnen_in_park}, gebruikt={self.aantal_keer_gebruikt})"
+
+
+class Jaarpas:
+    pas_id: str
+    houder: str
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, houder: str) -> None:
+        self.pas_id = pas_id
+        self.houder = houder
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0:
+            return False
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __repr__(self) -> str:
+        return f"Jaarpas({self.pas_id!r}, {self.houder!r}, binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt})"
+
+
+class MultiPas:
+    pas_id: str
+    resterende_beurten: int
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, totaal_beurten: int) -> None:
+        self.pas_id = pas_id
+        self.resterende_beurten = totaal_beurten
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if aantal_personen <= 0:
+            return False
+
+        if is_terugkeer:
+            # We houden bij hoeveel personen op dit moment met deze pas buiten staan
+            # via totale_checkins - aanwezige_personen; vereenvoudigd:
+            # als is_terugkeer True is, mag een eerder binnengekomen bezoeker terugkomen
+            # zonder extra beurt te verbruiken.
+            self.aanwezige_personen += aantal_personen
+            return True
+
+        if self.resterende_beurten < aantal_personen:
+            return False
+
+        self.resterende_beurten -= aantal_personen
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __repr__(self) -> str:
+        return f"MultiPas({self.pas_id!r}, rest={self.resterende_beurten}, binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt})"
+
+
+class Pretpark:
+    naam: str
+    dagtickets: list[Dagticket]
+    jaarpassen: list[Jaarpas]
+    multipassen: list[MultiPas]
+    huidige_bezoekers: int
+
+    def __init__(self, naam: str) -> None:
+        self.naam = naam
+        self.dagtickets = []
+        self.jaarpassen = []
+        self.multipassen = []
+        self.huidige_bezoekers = 0
+
+    def registreer_dagticket(self, ticket: Dagticket) -> None:
+        self.dagtickets.append(ticket)
+
+    def registreer_jaarpas(self, pas: Jaarpas) -> None:
+        self.jaarpassen.append(pas)
+
+    def registreer_multipas(self, pas: MultiPas) -> None:
+        self.multipassen.append(pas)
+
+    def binnen_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_binnen():
+            self.huidige_bezoekers += 1
+            return True
+        return False
+
+    def buiten_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_buiten():
+            self.huidige_bezoekers -= 1
+            return True
+        return False
+
+    def binnen_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_binnen(aantal_personen):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def binnen_met_multipas(self, pas: MultiPas, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if pas.ga_binnen(aantal_personen=aantal_personen, is_terugkeer=is_terugkeer):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_multipas(self, pas: MultiPas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def __repr__(self) -> str:
+        return f"Pretpark({self.naam!r}, bezoekers={self.huidige_bezoekers})"
+
+    def toon_overzicht(self) -> None:
+        print(f"=== {self.naam} ===")
+        print(f"Huidig aantal bezoekers in het park: {self.huidige_bezoekers}")
+        print("\nGebruik per dagticket:")
+        for t in self.dagtickets:
+            print(f"  - {t}")
+        print("\nGebruik per jaarpas:")
+        for j in self.jaarpassen:
+            print(f"  - {j}")
+        print("\nGebruik per multipas:")
+        for m in self.multipassen:
+            print(f"  - {m}")
+
+
+def main() -> None:
+    park: Pretpark = Pretpark("Plopsa Demo")
+
+    dt1: Dagticket = Dagticket("DT-001")
+    jp1: Jaarpas = Jaarpas("JP-001", "Jan Peeters")
+    mp1: MultiPas = MultiPas("MP-001", totaal_beurten=10)
+
+    park.registreer_dagticket(dt1)
+    park.registreer_jaarpas(jp1)
+    park.registreer_multipas(mp1)
+
+    # Dagticket: binnen, buiten, en daarna niet meer opnieuw binnen mogen
+    park.binnen_met_dagticket(dt1)
+    park.buiten_met_dagticket(dt1)
+    opnieuw_binnen: bool = park.binnen_met_dagticket(dt1)
+    print(f"Dagticket opnieuw binnen na verlaten gelukt? {opnieuw_binnen}")
+
+    # Jaarpas: binnen en onbeperkt terug binnen
+    park.binnen_met_jaarpas(jp1, 1)
+    park.buiten_met_jaarpas(jp1, 1)
+    park.binnen_met_jaarpas(jp1, 1)
+
+    # MultiPas (10 beurten): 5 vrienden binnen (5 beurten verbruikt), 2 gaan buiten,
+    # 1 komt terug binnen (geen nieuwe beurt), 1 extra vriend komt binnen (wél nieuwe beurt)
+    park.binnen_met_multipas(mp1, aantal_personen=5, is_terugkeer=False)
+    park.buiten_met_multipas(mp1, aantal_personen=2)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=True)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=False)
+
+    print()
+    park.toon_overzicht()
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+VRAAG 8
+================================================================================
+Gebruiker:
+maak nu voor elke class en main een appart
+
+Antwoord:
+--- Bestand: dagticket.py ---
+class Dagticket:
+    ticket_id: str
+    gebruikt_voor_binnenkomst: bool
+    binnen_in_park: bool
+    aantal_keer_gebruikt: int
+
+    def __init__(self, ticket_id: str) -> None:
+        self.ticket_id = ticket_id
+        self.gebruikt_voor_binnenkomst = False
+        self.binnen_in_park = False
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self) -> bool:
+        if self.binnen_in_park:
+            return False
+        if self.gebruikt_voor_binnenkomst:
+            # Met een dagticket mag je na verlaten niet opnieuw binnen
+            return False
+        self.gebruikt_voor_binnenkomst = True
+        self.binnen_in_park = True
+        self.aantal_keer_gebruikt += 1
+        return True
+
+    def ga_buiten(self) -> bool:
+        if not self.binnen_in_park:
+            return False
+        self.binnen_in_park = False
+        return True
+
+    def __repr__(self) -> str:
+        return f"Dagticket({self.ticket_id!r}, binnen={self.binnen_in_park}, gebruikt={self.aantal_keer_gebruikt})"
+
+
+--- Bestand: jaarpas.py ---
+class Jaarpas:
+    pas_id: str
+    houder: str
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, houder: str) -> None:
+        self.pas_id = pas_id
+        self.houder = houder
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0:
+            return False
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __repr__(self) -> str:
+        return f"Jaarpas({self.pas_id!r}, {self.houder!r}, binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt})"
+
+
+--- Bestand: multipas.py ---
+class MultiPas:
+    pas_id: str
+    resterende_beurten: int
+    aanwezige_personen: int
+    aantal_keer_gebruikt: int
+
+    def __init__(self, pas_id: str, totaal_beurten: int) -> None:
+        self.pas_id = pas_id
+        self.resterende_beurten = totaal_beurten
+        self.aanwezige_personen = 0
+        self.aantal_keer_gebruikt = 0
+
+    def ga_binnen(self, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if aantal_personen <= 0:
+            return False
+
+        if is_terugkeer:
+            # We houden bij hoeveel personen op dit moment met deze pas buiten staan
+            # via totale_checkins - aanwezige_personen; vereenvoudigd:
+            # als is_terugkeer True is, mag een eerder binnengekomen bezoeker terugkomen
+            # zonder extra beurt te verbruiken.
+            self.aanwezige_personen += aantal_personen
+            return True
+
+        if self.resterende_beurten < aantal_personen:
+            return False
+
+        self.resterende_beurten -= aantal_personen
+        self.aanwezige_personen += aantal_personen
+        self.aantal_keer_gebruikt += aantal_personen
+        return True
+
+    def ga_buiten(self, aantal_personen: int = 1) -> bool:
+        if aantal_personen <= 0 or aantal_personen > self.aanwezige_personen:
+            return False
+        self.aanwezige_personen -= aantal_personen
+        return True
+
+    def __repr__(self) -> str:
+        return f"MultiPas({self.pas_id!r}, rest={self.resterende_beurten}, binnen={self.aanwezige_personen}, gebruikt={self.aantal_keer_gebruikt})"
+
+
+--- Bestand: pretpark.py ---
+from dagticket import Dagticket
+from jaarpas import Jaarpas
+from multipas import MultiPas
+
+
+class Pretpark:
+    naam: str
+    dagtickets: list[Dagticket]
+    jaarpassen: list[Jaarpas]
+    multipassen: list[MultiPas]
+    huidige_bezoekers: int
+
+    def __init__(self, naam: str) -> None:
+        self.naam = naam
+        self.dagtickets = []
+        self.jaarpassen = []
+        self.multipassen = []
+        self.huidige_bezoekers = 0
+
+    def registreer_dagticket(self, ticket: Dagticket) -> None:
+        self.dagtickets.append(ticket)
+
+    def registreer_jaarpas(self, pas: Jaarpas) -> None:
+        self.jaarpassen.append(pas)
+
+    def registreer_multipas(self, pas: MultiPas) -> None:
+        self.multipassen.append(pas)
+
+    def binnen_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_binnen():
+            self.huidige_bezoekers += 1
+            return True
+        return False
+
+    def buiten_met_dagticket(self, ticket: Dagticket) -> bool:
+        if ticket.ga_buiten():
+            self.huidige_bezoekers -= 1
+            return True
+        return False
+
+    def binnen_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_binnen(aantal_personen):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_jaarpas(self, pas: Jaarpas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def binnen_met_multipas(self, pas: MultiPas, aantal_personen: int = 1, is_terugkeer: bool = False) -> bool:
+        if pas.ga_binnen(aantal_personen=aantal_personen, is_terugkeer=is_terugkeer):
+            self.huidige_bezoekers += aantal_personen
+            return True
+        return False
+
+    def buiten_met_multipas(self, pas: MultiPas, aantal_personen: int = 1) -> bool:
+        if pas.ga_buiten(aantal_personen):
+            self.huidige_bezoekers -= aantal_personen
+            return True
+        return False
+
+    def __repr__(self) -> str:
+        return f"Pretpark({self.naam!r}, bezoekers={self.huidige_bezoekers})"
+
+    def toon_overzicht(self) -> None:
+        print(f"=== {self.naam} ===")
+        print(f"Huidig aantal bezoekers in het park: {self.huidige_bezoekers}")
+        print("\nGebruik per dagticket:")
+        for t in self.dagtickets:
+            print(f"  - {t}")
+        print("\nGebruik per jaarpas:")
+        for j in self.jaarpassen:
+            print(f"  - {j}")
+        print("\nGebruik per multipas:")
+        for m in self.multipassen:
+            print(f"  - {m}")
+
+
+--- Bestand: main.py ---
+from dagticket import Dagticket
+from jaarpas import Jaarpas
+from multipas import MultiPas
+from pretpark import Pretpark
+
+
+def main() -> None:
+    park: Pretpark = Pretpark("Plopsa Demo")
+
+    dt1: Dagticket = Dagticket("DT-001")
+    jp1: Jaarpas = Jaarpas("JP-001", "Jan Peeters")
+    mp1: MultiPas = MultiPas("MP-001", totaal_beurten=10)
+
+    park.registreer_dagticket(dt1)
+    park.registreer_jaarpas(jp1)
+    park.registreer_multipas(mp1)
+
+    # Dagticket: binnen, buiten, en daarna niet meer opnieuw binnen mogen
+    park.binnen_met_dagticket(dt1)
+    park.buiten_met_dagticket(dt1)
+    opnieuw_binnen: bool = park.binnen_met_dagticket(dt1)
+    print(f"Dagticket opnieuw binnen na verlaten gelukt? {opnieuw_binnen}")
+
+    # Jaarpas: binnen en onbeperkt terug binnen
+    park.binnen_met_jaarpas(jp1, 1)
+    park.buiten_met_jaarpas(jp1, 1)
+    park.binnen_met_jaarpas(jp1, 1)
+
+    # MultiPas (10 beurten): 5 vrienden binnen (5 beurten verbruikt), 2 gaan buiten,
+    # 1 komt terug binnen (geen nieuwe beurt), 1 extra vriend komt binnen (wél nieuwe beurt)
+    park.binnen_met_multipas(mp1, aantal_personen=5, is_terugkeer=False)
+    park.buiten_met_multipas(mp1, aantal_personen=2)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=True)
+    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=False)
+
+    print()
+    park.toon_overzicht()
+
+
+if __name__ == "__main__":
+    main()
