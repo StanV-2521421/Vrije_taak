@@ -28,10 +28,27 @@ def main() -> None:
 
     # MultiPas (10 beurten): 5 vrienden binnen (5 beurten verbruikt), 2 gaan buiten,
     # 1 komt terug binnen (geen nieuwe beurt), 1 extra vriend komt binnen (wél nieuwe beurt)
-    park.binnen_met_multipas(mp1, aantal_personen=5, is_terugkeer=False)
+    park.binnen_met_multipas(mp1, aantal_personen=5)
     park.buiten_met_multipas(mp1, aantal_personen=2)
-    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=True)
-    park.binnen_met_multipas(mp1, aantal_personen=1, is_terugkeer=False)
+
+    # Controle 1: één van de twee vertrokken vrienden komt terug.
+    saldo_voor = mp1.resterende_beurten
+    gelukt = park.binnen_met_multipas(
+        mp1, aantal_personen=1, is_terugkeer=True
+    )
+    print(f"Geldige terugkeer gelukt? {gelukt}")
+    print(f"Resterende beurten: {saldo_voor} -> {mp1.resterende_beurten}")
+
+    # Controle 2: er staat nog één vriend buiten, maar twee proberen terug te komen.
+    bezoekers_voor = park.huidige_bezoekers
+    gelukt = park.binnen_met_multipas(
+        mp1, aantal_personen=2, is_terugkeer=True
+    )
+    print(f"Ongeldige terugkeer gelukt? {gelukt}")
+    print(f"Bezoekers in het park: {bezoekers_voor} -> {park.huidige_bezoekers}")
+
+    # Eén extra vriend komt voor het eerst binnen en verbruikt een beurt.
+    park.binnen_met_multipas(mp1, aantal_personen=1)
 
     print()
     park.toon_overzicht()

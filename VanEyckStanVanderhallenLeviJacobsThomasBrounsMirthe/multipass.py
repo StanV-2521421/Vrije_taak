@@ -15,10 +15,9 @@ class MultiPas:
             return False
 
         if is_terugkeer:
-            # We houden bij hoeveel personen op dit moment met deze pas buiten staan
-            # via totale_checkins - aanwezige_personen; vereenvoudigd:
-            # als is_terugkeer True is, mag een eerder binnengekomen bezoeker terugkomen
-            # zonder extra beurt te verbruiken.
+            aantal_buiten = self.aantal_keer_gebruikt - self.aanwezige_personen
+            if aantal_personen > aantal_buiten:
+                return False
             self.aanwezige_personen += aantal_personen
             return True
 
